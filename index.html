@@ -21,6 +21,13 @@
       --lose-bg: #FDF2F2;
       --accent: #2B2D42;
     }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg-paper);
@@ -45,15 +52,15 @@
   <!-- 頂部導覽與雲端狀態列 -->
   <header class="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur border-b border-[#E6E3DC]">
     <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-[#2B2D42] text-white flex items-center justify-center font-bold text-sm tracking-wider">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-lg bg-[#2B2D42] text-white flex items-center justify-center font-bold text-sm tracking-wider">
           牌簿
         </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">牌局計分冊</h1>
-          <div id="syncStatus" class="flex items-center gap-1.5 text-xs text-[#656D76]">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>本機就緒 · 準備連線雲端</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight truncate">牌局計分冊</h1>
+          <div id="syncStatus" class="flex items-center gap-1.5 text-xs text-[#656D76] truncate">
+            <span class="w-2 h-2 shrink-0 rounded-full bg-emerald-500"></span>
+            <span class="truncate">本機就緒 · 準備連線雲端</span>
           </div>
         </div>
       </div>
@@ -61,18 +68,18 @@
       <!-- 房間代碼與分享 -->
       <div class="flex items-center gap-2 flex-wrap">
         <div class="flex items-center bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1 text-xs">
-          <span class="text-[#656D76] mr-1.5">房間:</span>
+          <span class="text-[#656D76] mr-1.5 shrink-0">房間:</span>
           <input id="roomInput" type="text" value="main-table"
-            class="w-24 sm:w-28 font-semibold text-[#1F2328] focus:outline-none bg-transparent"
+            class="w-20 sm:w-28 min-w-0 font-semibold text-[#1F2328] focus:outline-none bg-transparent"
             placeholder="輸入房間代碼" />
           <button id="switchRoomBtn" type="button"
-            class="ml-1 px-2 py-0.5 rounded bg-[#2B2D42] text-white font-medium hover:opacity-90 active:scale-95">
+            class="ml-1 shrink-0 px-2 py-0.5 rounded bg-[#2B2D42] text-white font-medium hover:opacity-90 active:scale-95">
             切換
           </button>
         </div>
         <button id="copyLinkBtn" type="button"
           class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E3DC] text-xs font-medium hover:bg-stone-50 active:scale-95 transition">
-          🔗 複製房間連結
+          🔗 複製連結
         </button>
       </div>
     </div>
@@ -83,11 +90,11 @@
     <!-- 日期與工具列 -->
     <section class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#E6E3DC]">
       <div class="flex items-center gap-2">
-        <label for="selectedDate" class="text-xs font-semibold text-[#656D76]">計分日期</label>
+        <label for="selectedDate" class="text-xs font-semibold text-[#656D76] shrink-0">計分日期</label>
         <input id="selectedDate" type="date"
-          class="border border-[#E6E3DC] rounded-lg px-2.5 py-1.5 text-sm font-medium bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
+          class="border border-[#E6E3DC] rounded-lg px-2 py-1.5 text-sm font-medium bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
         <button id="todayBtn" type="button"
-          class="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6E3DC] hover:bg-stone-50 active:scale-95">
+          class="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6E3DC] hover:bg-stone-50 active:scale-95 shrink-0">
           今天
         </button>
       </div>
@@ -114,21 +121,21 @@
 
     <!-- 選手設定抽屜 -->
     <section id="playerManagerPanel" class="bg-white p-4 rounded-2xl border border-[#E6E3DC] space-y-3">
-      <div class="flex items-center justify-between">
-        <div>
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
           <h2 class="text-sm font-bold">選手名單管理（本機秒存 ＋ 雲端同步）</h2>
           <p class="text-[11px] text-[#656D76]">修改名稱後點擊「儲存」按鈕即可立即生效</p>
         </div>
-        <button id="closePlayerPanelBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] text-[#656D76] hover:text-black">
+        <button id="closePlayerPanelBtn" type="button" class="shrink-0 text-xs px-2.5 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] text-[#656D76] hover:text-black">
           收合 ✕
         </button>
       </div>
       <div class="flex gap-2">
         <input id="newPlayerName" type="text" maxlength="12" placeholder="輸入新選手名稱..."
-          class="flex-1 border border-[#E6E3DC] rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#2B2D42]" />
+          class="w-full min-w-0 flex-1 border border-[#E6E3DC] rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#2B2D42]" />
         <button id="addPlayerBtn" type="button"
-          class="px-4 py-2 rounded-xl bg-[#2B2D42] text-white text-sm font-semibold hover:opacity-90 active:scale-95">
-          ＋ 新增選手
+          class="shrink-0 px-4 py-2 rounded-xl bg-[#2B2D42] text-white text-sm font-semibold hover:opacity-90 active:scale-95">
+          ＋ 新增
         </button>
       </div>
       <div id="playerListEdit" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
@@ -164,7 +171,7 @@
     </section>
 
     <!-- 登錄新局分數卡片 -->
-    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6E3DC] shadow-sm space-y-4">
+    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6E3DC] shadow-sm space-y-4 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6E3DC]">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="text-base font-bold">登錄新局分數</h2>
@@ -174,7 +181,7 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <span id="validationHint" class="text-xs text-[#656D76]"></span>
           <button id="submitRoundTopBtn" type="button"
             class="px-4 py-2 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
@@ -191,13 +198,14 @@
         <div id="participantChips" class="flex flex-wrap gap-2"></div>
       </div>
 
+      <!-- 分數輸入卡片網格 -->
       <div id="scoreInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
       <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <input id="roundNoteInput" type="text" maxlength="40" placeholder="選填備註（例如：自摸、底台、第幾雀...）"
-          class="flex-1 border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
+          class="w-full min-w-0 flex-1 border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
         <button id="submitRoundBottomBtn" type="button"
-          class="px-6 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
+          class="shrink-0 px-6 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
           ✓ 儲存本局紀錄
         </button>
       </div>
@@ -234,11 +242,11 @@
 
   <!-- 手機版底部固定送出操作列 -->
   <div class="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 backdrop-blur border-t border-[#E6E3DC] px-4 py-2.5 flex items-center justify-between gap-3">
-    <div id="mobileBalanceInfo" class="text-xs font-medium text-[#656D76] tabular-nums">
+    <div id="mobileBalanceInfo" class="text-xs font-medium text-[#656D76] tabular-nums truncate">
       準備計分
     </div>
     <button id="submitRoundMobileBtn" type="button"
-      class="px-5 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold active:scale-95 transition shadow">
+      class="shrink-0 px-5 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold active:scale-95 transition shadow">
       ✓ 儲存本局紀錄
     </button>
   </div>
@@ -318,7 +326,7 @@
         syncing: "bg-amber-400 animate-pulse",
         warn: "bg-amber-500"
       };
-      syncStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${colors[state] || 'bg-emerald-500'}"></span><span>${text}</span>`;
+      syncStatus.innerHTML = `<span class="w-2 h-2 shrink-0 rounded-full ${colors[state] || 'bg-emerald-500'}"></span><span class="truncate">${text}</span>`;
     };
 
     async function persistState() {
@@ -352,15 +360,15 @@
     function renderPlayerManager() {
       const container = document.getElementById("playerListEdit");
       container.innerHTML = players.map(p => `
-        <div class="flex items-center gap-1.5 bg-[#FAF9F6] p-2 rounded-xl border border-[#E6E3DC]">
+        <div class="flex items-center gap-1.5 bg-[#FAF9F6] p-2 rounded-xl border border-[#E6E3DC] min-w-0">
           <input id="rename-inp-${p.id}" type="text" value="${escapeHtml(p.name)}" maxlength="12"
-            class="flex-1 min-w-0 bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:border-[#2B2D42]" />
+            class="w-full flex-1 min-w-0 bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:border-[#2B2D42]" />
           <button type="button" data-save-pid="${p.id}"
-            class="save-player-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#2B2D42] text-white font-medium hover:opacity-90 active:scale-95 whitespace-nowrap">
+            class="save-player-btn shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-[#2B2D42] text-white font-medium hover:opacity-90 active:scale-95 whitespace-nowrap">
             儲存
           </button>
           <button type="button" data-delete-id="${p.id}"
-            class="delete-player-btn text-xs px-2 py-1.5 rounded-lg text-[#B83A3A] hover:bg-rose-50 active:scale-95 whitespace-nowrap">
+            class="delete-player-btn shrink-0 text-xs px-2 py-1.5 rounded-lg text-[#B83A3A] hover:bg-rose-50 active:scale-95 whitespace-nowrap">
             刪除
           </button>
         </div>
@@ -425,13 +433,13 @@
         const el = document.getElementById(elId);
         el.innerHTML = list.map((item, idx) => `
           <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E3DC]/70">
-            <div class="flex items-center gap-2">
-              <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center ${idx === 0 && item.total > 0 ? 'bg-amber-100 text-amber-800' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 shrink-0 rounded-full text-xs font-bold flex items-center justify-center ${idx === 0 && item.total > 0 ? 'bg-amber-100 text-amber-800' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">
                 ${idx + 1}
               </span>
-              <span class="text-sm font-semibold">${escapeHtml(item.name)}</span>
+              <span class="text-sm font-semibold truncate">${escapeHtml(item.name)}</span>
             </div>
-            <span class="text-base font-bold tabular-nums ${scoreColorClass(item.total)}">
+            <span class="text-base font-bold tabular-nums shrink-0 ${scoreColorClass(item.total)}">
               ${formatScore(item.total)}
             </span>
           </div>
@@ -556,41 +564,41 @@
         const val = draftScores[p.id] !== undefined ? draftScores[p.id] : "";
 
         return `
-          <div class="p-3.5 rounded-2xl border transition ${
+          <div class="p-3.5 rounded-2xl border transition min-w-0 overflow-hidden ${
             isWinner
               ? "bg-[#EDF6F2]/60 border-[#2D6A4F]/40"
               : "bg-[#FAF9F6] border-[#E6E3DC]"
           }">
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-1.5">
-                ${isWinner ? '<span class="text-sm">👑</span>' : ''}
-                <span class="font-bold text-sm">${escapeHtml(p.name)}</span>
-                ${autoWinnerMode ? `<span class="text-[11px] px-1.5 py-0.5 rounded ${isWinner ? 'bg-[#2D6A4F] text-white' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">${isWinner ? '本局贏家' : '輸家'}</span>` : ''}
+            <div class="flex items-center justify-between gap-2 mb-2 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${isWinner ? '<span class="text-sm shrink-0">👑</span>' : ''}
+                <span class="font-bold text-sm truncate">${escapeHtml(p.name)}</span>
+                ${autoWinnerMode ? `<span class="shrink-0 text-[11px] px-1.5 py-0.5 rounded ${isWinner ? 'bg-[#2D6A4F] text-white' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">${isWinner ? '本局贏家' : '輸家'}</span>` : ''}
               </div>
               ${autoWinnerMode && !isWinner ? `
                 <button type="button" data-set-winner="${p.id}"
-                  class="text-xs px-2 py-0.5 rounded-lg bg-white border border-[#E6E3DC] hover:border-[#2D6A4F] hover:text-[#2D6A4F] font-medium active:scale-95">
+                  class="shrink-0 text-xs px-2 py-0.5 rounded-lg bg-white border border-[#E6E3DC] hover:border-[#2D6A4F] hover:text-[#2D6A4F] font-medium active:scale-95">
                   設為贏家
                 </button>
               ` : ''}
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 w-full min-w-0">
               ${!isWinner ? `
                 <button type="button" data-sign-pid="${p.id}"
-                  class="w-10 h-10 rounded-xl bg-white border border-[#E6E3DC] font-bold text-base hover:bg-stone-100 active:scale-95">
+                  class="w-10 h-10 shrink-0 rounded-xl bg-white border border-[#E6E3DC] font-bold text-sm hover:bg-stone-100 active:scale-95">
                   ＋/－
                 </button>
               ` : `
-                <div class="w-10 h-10 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center font-bold text-xs">
+                <div class="w-10 h-10 shrink-0 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center font-bold text-xs">
                   自動
                 </div>
               `}
               <input id="score-input-${p.id}" data-score-pid="${p.id}" type="number" inputmode="decimal"
                 ${isWinner ? "readonly" : ""}
                 value="${isWinner ? '' : val}"
-                placeholder="${isWinner ? '自動加總' : (autoWinnerMode ? '輸入輸分 (自動轉負)' : '0')}"
-                class="flex-1 h-10 px-3 rounded-xl border text-right text-lg font-bold tabular-nums focus:outline-none ${
+                placeholder="${isWinner ? '自動加總' : (autoWinnerMode ? '輸入輸分' : '0')}"
+                class="w-full min-w-0 flex-1 h-10 px-3 rounded-xl border text-right text-base sm:text-lg font-bold tabular-nums focus:outline-none ${
                   isWinner
                     ? "bg-white/80 border-[#2D6A4F]/30 text-[#2D6A4F] cursor-not-allowed"
                     : "bg-white border-[#E6E3DC] focus:border-[#2B2D42]"
