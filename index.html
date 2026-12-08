@@ -112,7 +112,7 @@
       </div>
     </section>
 
-    <!-- 選手設定抽屜（預設展開方便直接改名，也可收合） -->
+    <!-- 選手設定抽屜 -->
     <section id="playerManagerPanel" class="bg-white p-4 rounded-2xl border border-[#E6E3DC] space-y-3">
       <div class="flex items-center justify-between">
         <div>
@@ -136,7 +136,6 @@
 
     <!-- 雙軌戰績儀表板：當日加總 vs 歷史累計 -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <!-- 當日加總 -->
       <div class="bg-white p-4 rounded-2xl border border-[#E6E3DC]">
         <div class="flex items-center justify-between mb-3">
           <div>
@@ -150,7 +149,6 @@
         <div id="dailySummaryList" class="space-y-2"></div>
       </div>
 
-      <!-- 歷史總累計 -->
       <div class="bg-white p-4 rounded-2xl border border-[#E6E3DC]">
         <div class="flex items-center justify-between mb-3">
           <div>
@@ -176,7 +174,6 @@
           </button>
         </div>
 
-        <!-- 頂部主送出按鈕 -->
         <div class="flex items-center gap-2">
           <span id="validationHint" class="text-xs text-[#656D76]"></span>
           <button id="submitRoundTopBtn" type="button"
@@ -186,7 +183,6 @@
         </div>
       </div>
 
-      <!-- 勾選本局參與選手 -->
       <div class="space-y-1.5">
         <div class="flex items-center justify-between text-xs text-[#656D76]">
           <span>點選切換本局參與選手：</span>
@@ -195,10 +191,8 @@
         <div id="participantChips" class="flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- 分數輸入卡片網格 -->
       <div id="scoreInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
-      <!-- 備註與下方主送出按鈕 -->
       <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <input id="roundNoteInput" type="text" maxlength="40" placeholder="選填備註（例如：自摸、底台、第幾雀...）"
           class="flex-1 border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
@@ -249,7 +243,7 @@
     </button>
   </div>
 
-  <!-- 1. 主程式腳本：本機即時優先運作，不依賴外部網路也能 100% 正常點擊 -->
+  <!-- 1. 主程式腳本 -->
   <script>
     const defaultPlayers = [
       { id: "p1", name: "東家" },
@@ -301,7 +295,6 @@
     let draftScores = {};
     let historyFilter = "daily";
 
-    // 雲端同步掛鉤（由下方 Firebase 模組註冊）
     window.cloudSyncPush = null;
     window.cloudSwitchRoom = null;
 
@@ -328,7 +321,6 @@
       syncStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${colors[state] || 'bg-emerald-500'}"></span><span>${text}</span>`;
     };
 
-    // 核心儲存：先立刻存本機並更新畫面，再背景推播雲端
     async function persistState() {
       saveLocalData(currentRoom, players, rounds);
       renderAll();
@@ -349,12 +341,19 @@
       return "text-[#656D76]";
     }
 
-    // 渲染選手管理面板（加入明確「儲存」按鈕）
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function renderPlayerManager() {
       const container = document.getElementById("playerListEdit");
       container.innerHTML = players.map(p => `
         <div class="flex items-center gap-1.5 bg-[#FAF9F6] p-2 rounded-xl border border-[#E6E3DC]">
-          <input id="rename-inp-${p.id}" type="text" value="${p.name}" maxlength="12"
+          <input id="rename-inp-${p.id}" type="text" value="${escapeHtml(p.name)}" maxlength="12"
             class="flex-1 min-w-0 bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:border-[#2B2D42]" />
           <button type="button" data-save-pid="${p.id}"
             class="save-player-btn text-xs px-2.5 py-1.5 rounded-lg bg-[#2B2D42] text-white font-medium hover:opacity-90 active:scale-95 whitespace-nowrap">
@@ -430,7 +429,7 @@
               <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center ${idx === 0 && item.total > 0 ? 'bg-amber-100 text-amber-800' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">
                 ${idx + 1}
               </span>
-              <span class="text-sm font-semibold">${item.name}</span>
+              <span class="text-sm font-semibold">${escapeHtml(item.name)}</span>
             </div>
             <span class="text-base font-bold tabular-nums ${scoreColorClass(item.total)}">
               ${formatScore(item.total)}
@@ -530,7 +529,7 @@
                 ? "bg-[#2B2D42] text-white border-[#2B2D42]"
                 : "bg-[#FAF9F6] text-[#656D76] border-[#E6E3DC] hover:bg-stone-100"
             }">
-            ${active ? "✓ " : ""}${p.name}
+            ${active ? "✓ " : ""}${escapeHtml(p.name)}
           </button>
         `;
       }).join("");
@@ -565,7 +564,7 @@
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-1.5">
                 ${isWinner ? '<span class="text-sm">👑</span>' : ''}
-                <span class="font-bold text-sm">${p.name}</span>
+                <span class="font-bold text-sm">${escapeHtml(p.name)}</span>
                 ${autoWinnerMode ? `<span class="text-[11px] px-1.5 py-0.5 rounded ${isWinner ? 'bg-[#2D6A4F] text-white' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">${isWinner ? '本局贏家' : '輸家'}</span>` : ''}
               </div>
               ${autoWinnerMode && !isWinner ? `
@@ -646,8 +645,7 @@
 
     async function handleSaveRound() {
       if (autoWinnerMode && activePlayerIds.length !== 4) {
-        alert(`「三輸一贏自動算」模式需要勾選 4 位參與選手（目前勾選了 ${activePlayerIds.length} 位）。
-若人數不同，請先點上方切換為「自由輸入模式」。`);
+        alert(`「三輸一贏自動算」模式需要勾選 4 位參與選手（目前勾選了 ${activePlayerIds.length} 位）。\n若人數不同，請先點上方切換為「自由輸入模式」。`);
         return;
       }
 
@@ -691,7 +689,7 @@
 
       thead.innerHTML = `
         <th class="py-2.5 pr-3 font-semibold whitespace-nowrap">日期 / 時間</th>
-        ${players.map(p => `<th class="py-2.5 px-2 text-right font-semibold whitespace-nowrap">${p.name}</th>`).join("")}
+        ${players.map(p => `<th class="py-2.5 px-2 text-right font-semibold whitespace-nowrap">${escapeHtml(p.name)}</th>`).join("")}
         <th class="py-2.5 px-2 font-semibold whitespace-nowrap">備註</th>
         <th class="py-2.5 pl-2 text-right font-semibold whitespace-nowrap">操作</th>
       `;
@@ -717,7 +715,7 @@
               </td>
             `;
           }).join("")}
-          <td class="py-2.5 px-2 text-xs text-[#656D76] max-w-[120px] truncate">${r.note || ""}</td>
+          <td class="py-2.5 px-2 text-xs text-[#656D76] max-w-[120px] truncate">${escapeHtml(r.note || "")}</td>
           <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
             <button type="button" data-edit-rid="${r.id}" class="text-xs px-2 py-1 rounded border border-[#E6E3DC] hover:bg-white">編輯</button>
             <button type="button" data-del-rid="${r.id}" class="text-xs px-2 py-1 rounded text-[#B83A3A] hover:bg-rose-50">刪除</button>
@@ -764,7 +762,7 @@
       renderHistoryTable();
     }
 
-    // 綁定所有按鈕事件（立即可用，不等待雲端）
+    // 綁定所有按鈕事件
     document.getElementById("switchRoomBtn").addEventListener("click", () => {
       const nextRoom = roomInput.value.replace(/[.#$\[\]\/]/g, "_").trim() || "main-table";
       currentRoom = nextRoom;
@@ -785,8 +783,7 @@
       const shareUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoom)}`;
       try {
         await navigator.clipboard.writeText(shareUrl);
-        alert(`已複製房間連結！傳給牌友點開即可同步：
-${shareUrl}`);
+        alert(`已複製房間連結！傳給牌友點開即可同步：\n${shareUrl}`);
       } catch {
         prompt("請複製以下房間連結傳給牌友：", shareUrl);
       }
@@ -812,7 +809,7 @@ ${shareUrl}`);
       document.getElementById("playerManagerPanel").classList.add("hidden");
     });
 
-    document.getElementById("addPlayerBtn").addEventListener("click", async () => {
+    async function handleAddPlayer() {
       const inp = document.getElementById("newPlayerName");
       const name = inp.value.trim();
       if (!name) {
@@ -824,6 +821,14 @@ ${shareUrl}`);
       if (activePlayerIds.length < 4) activePlayerIds.push(newId);
       inp.value = "";
       await persistState();
+    }
+
+    document.getElementById("addPlayerBtn").addEventListener("click", handleAddPlayer);
+    document.getElementById("newPlayerName").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleAddPlayer();
+      }
     });
 
     document.getElementById("toggleModeBtn").addEventListener("click", () => {
@@ -858,8 +863,7 @@ ${shareUrl}`);
         ...players.map(p => (r.scores && r.scores[p.id] !== undefined ? r.scores[p.id] : "")),
         `"${(r.note || "").replace(/"/g, '""')}"`
       ]);
-      const csvContent = "﻿" + [headers.join(","), ...rows.map(r => r.join(","))].join("
-");
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
       const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -902,7 +906,6 @@ ${shareUrl}`);
       reader.readAsText(file);
     });
 
-    // 供雲端模組更新畫面資料
     window.applyCloudData = function(room, cloudPlayers, cloudRounds) {
       if (room !== currentRoom) return;
       players = cloudPlayers;
@@ -915,11 +918,11 @@ ${shareUrl}`);
       renderAll();
     };
 
-    // 立即初次渲染（0 毫秒等待）
+    // 立即渲染
     renderAll();
   </script>
 
-  <!-- 2. 獨立雲端同步模組（背景連線 Firebase，失敗或離線自動降級為本機模式） -->
+  <!-- 2. 獨立雲端同步模組 -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
     import { getDatabase, ref, onValue, set, off } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
