@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>牌局計分冊 · 雲端即時同步版</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #FAF9F6;
+      --card-bg: #FFFFFF;
+      --ink: #1F2328;
+      --muted: #656D76;
+      --line: #E6E3DC;
+      --win-green: #2D6A4F;
+      --win-bg: #EDF6F2;
+      --lose-red: #B83A3A;
+      --lose-bg: #FDF2F2;
+      --accent: #2B2D42;
+    }
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="pb-24 md:pb-12">
+
+  <!-- 頂部導覽與雲端狀態列 -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur border-b border-[#E6E3DC]">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[#2B2D42] text-white flex items-center justify-center font-bold text-sm tracking-wider">
+          牌簿
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">牌局計分冊</h1>
+          <div id="syncStatus" class="flex items-center gap-1.5 text-xs text-[#656D76]">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span>連線雲端中...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 房間代碼與分享 -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="flex items-center bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1 text-xs">
+          <span class="text-[#656D76] mr-1.5">房間:</span>
+          <input id="roomInput" type="text" value="main-table"
+            class="w-24 sm:w-28 font-semibold text-[#1F2328] focus:outline-none bg-transparent"
+            placeholder="輸入房間代碼" />
+          <button id="switchRoomBtn" type="button"
+            class="ml-1 px-2 py-0.5 rounded bg-[#2B2D42] text-white font-medium hover:opacity-90">
+            切換
+          </button>
+        </div>
+        <button id="copyLinkBtn" type="button"
+          class="px-2.5 py-1.5 rounded-lg bg-white border border-[#E6E3DC] text-xs font-medium hover:bg-stone-50 active:scale-95 transition">
+          🔗 複製房間連結
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-5 space-y-6">
+
+    <!-- 日期與工具列 -->
+    <section class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#E6E3DC]">
+      <div class="flex items-center gap-2">
+        <label for="selectedDate" class="text-xs font-semibold text-[#656D76]">計分日期</label>
+        <input id="selectedDate" type="date"
+          class="border border-[#E6E3DC] rounded-lg px-2.5 py-1.5 text-sm font-medium bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
+        <button id="todayBtn" type="button"
+          class="text-xs px-2.5 py-1.5 rounded-lg border border-[#E6E3DC] hover:bg-stone-50">
+          今天
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="managePlayersBtn" type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] hover:bg-stone-100">
+          👥 選手設定
+        </button>
+        <button id="exportCsvBtn" type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] hover:bg-stone-100">
+          📊 匯出 CSV
+        </button>
+        <button id="exportJsonBtn" type="button"
+          class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] hover:bg-stone-100">
+          💾 備份 JSON
+        </button>
+        <label class="text-xs font-medium px-3 py-1.5 rounded-lg bg-[#FAF9F6] border border-[#E6E3DC] hover:bg-stone-100 cursor-pointer">
+          📂 還原
+          <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </section>
+
+    <!-- 選手設定抽屜（預設收合） -->
+    <section id="playerManagerPanel" class="hidden bg-white p-4 rounded-2xl border border-[#E6E3DC] space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold">選手名單管理（雲端同步）</h2>
+        <button id="closePlayerPanelBtn" type="button" class="text-xs text-[#656D76] hover:text-black">收合 ✕</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="newPlayerName" type="text" maxlength="12" placeholder="輸入新選手名稱..."
+          class="flex-1 border border-[#E6E3DC] rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#2B2D42]" />
+        <button id="addPlayerBtn" type="button"
+          class="px-4 py-2 rounded-xl bg-[#2B2D42] text-white text-sm font-semibold hover:opacity-90">
+          ＋ 新增選手
+        </button>
+      </div>
+      <div id="playerListEdit" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
+    </section>
+
+    <!-- 雙軌戰績儀表板：當日加總 vs 歷史累計 -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- 當日加總 -->
+      <div class="bg-white p-4 rounded-2xl border border-[#E6E3DC]">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold">當日加總戰績</h2>
+            <p id="dailyDateLabel" class="text-xs text-[#656D76]">選定日期</p>
+          </div>
+          <span id="dailyRoundsBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#E6E3DC] tabular-nums">
+            0 局
+          </span>
+        </div>
+        <div id="dailySummaryList" class="space-y-2"></div>
+      </div>
+
+      <!-- 歷史總累計 -->
+      <div class="bg-white p-4 rounded-2xl border border-[#E6E3DC]">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-sm font-bold">歷史總累計排行</h2>
+            <p class="text-xs text-[#656D76]">跨日所有牌局總和</p>
+          </div>
+          <span id="totalRoundsBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#E6E3DC] tabular-nums">
+            共 0 局
+          </span>
+        </div>
+        <div id="historySummaryList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- 登錄新局分數卡片 -->
+    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6E3DC] shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6E3DC]">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-base font-bold">登錄新局分數</h2>
+          <button id="toggleModeBtn" type="button"
+            class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition">
+            👑 三輸一贏自動算
+          </button>
+        </div>
+
+        <!-- 頂部主送出按鈕 -->
+        <div class="flex items-center gap-2">
+          <span id="validationHint" class="text-xs text-[#656D76]"></span>
+          <button id="submitRoundTopBtn" type="button"
+            class="px-4 py-2 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
+            ✓ 儲存本局紀錄
+          </button>
+        </div>
+      </div>
+
+      <!-- 勾選本局參與選手 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[#656D76]">
+          <span>點選切換本局參與選手：</span>
+          <span id="participantStatus" class="font-medium text-[#1F2328]"></span>
+        </div>
+        <div id="participantChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 分數輸入卡片網格 -->
+      <div id="scoreInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+      <!-- 備註與下方主送出按鈕 -->
+      <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <input id="roundNoteInput" type="text" maxlength="40" placeholder="選填備註（例如：自摸、底台、第幾雀...）"
+          class="flex-1 border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
+        <button id="submitRoundBottomBtn" type="button"
+          class="px-6 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
+          ✓ 儲存本局紀錄
+        </button>
+      </div>
+    </section>
+
+    <!-- 歷史分數明細表 -->
+    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6E3DC] space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold">歷史分數明細</h2>
+        <div class="inline-flex rounded-xl bg-[#FAF9F6] p-1 border border-[#E6E3DC] text-xs font-medium">
+          <button id="filterDailyBtn" type="button" class="px-3 py-1 rounded-lg bg-white shadow-sm font-bold text-[#1F2328]">
+            僅看當日
+          </button>
+          <button id="filterAllBtn" type="button" class="px-3 py-1 rounded-lg text-[#656D76] hover:text-[#1F2328]">
+            全部歷史
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr id="historyTableHead" class="border-b border-[#E6E3DC] text-xs text-[#656D76]"></tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-[#E6E3DC]"></tbody>
+        </table>
+      </div>
+      <p id="emptyHistoryMsg" class="hidden text-center py-8 text-xs text-[#656D76]">
+        目前尚無牌局紀錄，請在上方輸入分數並儲存。
+      </p>
+    </section>
+
+  </main>
+
+  <!-- 手機版底部固定送出操作列 -->
+  <div class="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 backdrop-blur border-t border-[#E6E3DC] px-4 py-2.5 flex items-center justify-between gap-3">
+    <div id="mobileBalanceInfo" class="text-xs font-medium text-[#656D76] tabular-nums">
+      準備計分
+    </div>
+    <button id="submitRoundMobileBtn" type="button"
+      class="px-5 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold active:scale-95 transition shadow">
+      ✓ 儲存本局紀錄
+    </button>
+  </div>
+
+  <!-- Firebase Realtime Database SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCgy2A_VhwLxxmKpjFvo84yLoRn7vaco0o",
+      authDomain: "poker-a89a5.firebaseapp.com",
+      databaseURL: "https://poker-a89a5-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "poker-a89a5",
+      storageBucket: "poker-a89a5.firebasestorage.app",
+      messagingSenderId: "474305978561",
+      appId: "1:474305978561:web:64ffe7a319065d56c6f440",
+      measurementId: "G-722VC2HQKX"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // 預設資料
+    const defaultPlayers = [
+      { id: "p1", name: "東家" },
+      { id: "p2", name: "南家" },
+      { id: "p3", name: "西家" },
+      { id: "p4", name: "北家" }
+    ];
+
+    // 狀態管理
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentRoom = (urlParams.get("room") || localStorage.getItem("poker_room") || "main-table").trim();
+    let players = [...defaultPlayers];
+    let rounds = [];
+    let activePlayerIds = ["p1", "p2", "p3", "p4"];
+    let autoWinnerMode = true; // 預設三輸一贏自動算
+    let winnerId = "p1";
+    let draftScores = {}; // { playerId: number | "" }
+    let historyFilter = "daily"; // "daily" | "all"
+    let unsubscribeRoom = null;
+
+    // 日期初始化（台灣時區）
+    const getTodayStr = () => {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now.getTime() - offset).toISOString().split("T")[0];
+    };
+    let selectedDate = getTodayStr();
+
+    // DOM 參照
+    const roomInput = document.getElementById("roomInput");
+    const syncStatus = document.getElementById("syncStatus");
+    const selectedDateInput = document.getElementById("selectedDate");
+    roomInput.value = currentRoom;
+    selectedDateInput.value = selectedDate;
+
+    function sanitizeRoomId(raw) {
+      return raw.replace(/[.#$\[\]\/]/g, "_").trim() || "main-table";
+    }
+
+    function setSyncBadge(state, text) {
+      const colors = {
+        ok: "bg-emerald-500",
+        syncing: "bg-amber-400 animate-pulse",
+        err: "bg-rose-500"
+      };
+      syncStatus.innerHTML = `<span class="w-2 h-2 rounded-full ${colors[state]}"></span><span>${text}</span>`;
+    }
+
+    // 連線監聽 Firebase 房間
+    function connectRoom(roomId) {
+      currentRoom = sanitizeRoomId(roomId);
+      roomInput.value = currentRoom;
+      localStorage.setItem("poker_room", currentRoom);
+      setSyncBadge("syncing", `連線房間「${currentRoom}」中...`);
+
+      const roomRef = ref(db, `rooms/${currentRoom}`);
+      onValue(roomRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          players = Array.isArray(data.players) && data.players.length > 0 ? data.players : [...defaultPlayers];
+          rounds = Array.isArray(data.rounds) ? data.rounds : [];
+        } else {
+          players = [...defaultPlayers];
+          rounds = [];
+        }
+
+        // 確保 activePlayerIds 有效
+        const validIds = new Set(players.map(p => p.id));
+        activePlayerIds = activePlayerIds.filter(id => validIds.has(id));
+        if (activePlayerIds.length === 0) {
+          activePlayerIds = players.slice(0, 4).map(p => p.id);
+        }
+        if (!activePlayerIds.includes(winnerId)) {
+          winnerId = activePlayerIds[0] || "";
+        }
+
+        setSyncBadge("ok", `☁️ 雲端即時同步中（${currentRoom}）`);
+        renderAll();
+      }, (error) => {
+        console.error(error);
+        setSyncBadge("err", "雲端連線失敗（請檢查網路或資料庫規則）");
+      });
+    }
+
+    async function saveToCloud() {
+      setSyncBadge("syncing", "儲存同步中...");
+      try {
+        await set(ref(db, `rooms/${currentRoom}`), {
+          players,
+          rounds,
+          updatedAt: Date.now()
+        });
+        setSyncBadge("ok", `☁️ 雲端即時同步中（${currentRoom}）`);
+      } catch (e) {
+        console.error(e);
+        alert("雲端儲存失敗，請確認網路連線或 Firebase 資料庫規則。");
+        setSyncBadge("err", "儲存失敗");
+      }
+    }
+
+    // 格式化分數顯示
+    function formatScore(num) {
+      const n = Number(num) || 0;
+      if (n > 0) return `+${n}`;
+      return `${n}`;
+    }
+
+    function scoreColorClass(num) {
+      const n = Number(num) || 0;
+      if (n > 0) return "text-[#2D6A4F]";
+      if (n < 0) return "text-[#B83A3A]";
+      return "text-[#656D76]";
+    }
+
+    // 渲染選手設定面板
+    function renderPlayerManager() {
+      const container = document.getElementById("playerListEdit");
+      container.innerHTML = players.map(p => `
+        <div class="flex items-center gap-2 bg-[#FAF9F6] p-2 rounded-xl border border-[#E6E3DC]">
+          <input type="text" value="${p.name}" data-player-id="${p.id}"
+            class="player-rename-input flex-1 bg-white border border-[#E6E3DC] rounded-lg px-2.5 py-1 text-sm font-medium focus:outline-none focus:border-[#2B2D42]" />
+          <button type="button" data-delete-id="${p.id}"
+            class="delete-player-btn text-xs px-2.5 py-1 rounded-lg text-[#B83A3A] hover:bg-rose-50">
+            刪除
+          </button>
+        </div>
+      `).join("");
+
+      container.querySelectorAll(".player-rename-input").forEach(input => {
+        input.addEventListener("change", async (e) => {
+          const id = e.target.dataset.playerId;
+          const newName = e.target.value.trim();
+          if (!newName) return renderPlayerManager();
+          players = players.map(pl => pl.id === id ? { ...pl, name: newName } : pl);
+          await saveToCloud();
+        });
+      });
+
+      container.querySelectorAll(".delete-player-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          if (players.length <= 2) {
+            alert("至少需要保留 2 位選手。");
+            return;
+          }
+          const id = e.target.dataset.deleteId;
+          if (!confirm("確定要刪除此選手嗎？（歷史紀錄仍會保留數值）")) return;
+          players = players.filter(pl => pl.id !== id);
+          activePlayerIds = activePlayerIds.filter(aid => aid !== id);
+          await saveToCloud();
+        });
+      });
+    }
+
+    // 渲染當日與歷史總加總
+    function renderSummaries() {
+      document.getElementById("dailyDateLabel").textContent = selectedDate;
+      const dailyRounds = rounds.filter(r => r.date === selectedDate);
+      document.getElementById("dailyRoundsBadge").textContent = `${dailyRounds.length} 局`;
+      document.getElementById("totalRoundsBadge").textContent = `共 ${rounds.length} 局`;
+
+      const calcTotals = (targetRounds) => {
+        const totals = {};
+        players.forEach(p => totals[p.id] = 0);
+        targetRounds.forEach(r => {
+          if (r.scores) {
+            Object.entries(r.scores).forEach(([pid, val]) => {
+              totals[pid] = (totals[pid] || 0) + (Number(val) || 0);
+            });
+          }
+        });
+        return players.map(p => ({
+          id: p.id,
+          name: p.name,
+          total: totals[p.id] || 0
+        })).sort((a, b) => b.total - a.total);
+      };
+
+      const renderRankRows = (list, elId) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = list.map((item, idx) => `
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E3DC]/70">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center ${idx === 0 && item.total > 0 ? 'bg-amber-100 text-amber-800' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">
+                ${idx + 1}
+              </span>
+              <span class="text-sm font-semibold">${item.name}</span>
+            </div>
+            <span class="text-base font-bold tabular-nums ${scoreColorClass(item.total)}">
+              ${formatScore(item.total)}
+            </span>
+          </div>
+        `).join("");
+      };
+
+      renderRankRows(calcTotals(dailyRounds), "dailySummaryList");
+      renderRankRows(calcTotals(rounds), "historySummaryList");
+    }
+
+    // 計算目前輸入的分數狀態
+    function getComputedRoundScores() {
+      const result = {};
+      if (autoWinnerMode) {
+        let losersSum = 0;
+        activePlayerIds.forEach(pid => {
+          if (pid !== winnerId) {
+            const val = Number(draftScores[pid]) || 0;
+            result[pid] = val;
+            losersSum += val;
+          }
+        });
+        if (winnerId && activePlayerIds.includes(winnerId)) {
+          result[winnerId] = -losersSum;
+        }
+      } else {
+        activePlayerIds.forEach(pid => {
+          result[pid] = Number(draftScores[pid]) || 0;
+        });
+      }
+      return result;
+    }
+
+    function updateLiveCalculations() {
+      const computed = getComputedRoundScores();
+      const totalSum = Object.values(computed).reduce((a, b) => a + b, 0);
+      const nonZeroCount = Object.values(computed).filter(v => v !== 0).length;
+
+      // 更新贏家欄位顯示
+      if (autoWinnerMode && winnerId) {
+        const winnerInput = document.getElementById(`score-input-${winnerId}`);
+        if (winnerInput) {
+          const wVal = computed[winnerId] || 0;
+          winnerInput.value = wVal === 0 ? "" : wVal;
+        }
+      }
+
+      // 更新狀態文字
+      const statusEl = document.getElementById("participantStatus");
+      const hintEl = document.getElementById("validationHint");
+      const mobileInfo = document.getElementById("mobileBalanceInfo");
+
+      if (autoWinnerMode) {
+        const loserCount = Math.max(0, activePlayerIds.length - 1);
+        statusEl.textContent = `已選 1 位贏家、${loserCount} 位輸家`;
+        if (activePlayerIds.length !== 4) {
+          hintEl.textContent = `⚠️ 需勾選 4 位選手（目前 ${activePlayerIds.length} 位）`;
+          hintEl.className = "text-xs font-medium text-amber-700";
+          mobileInfo.textContent = `請勾選 4 位選手（目前 ${activePlayerIds.length} 位）`;
+        } else if (nonZeroCount === 0) {
+          hintEl.textContent = "請輸入輸家分數";
+          hintEl.className = "text-xs text-[#656D76]";
+          mobileInfo.textContent = "贏家自動加總 · 等待輸入";
+        } else {
+          const wVal = computed[winnerId] || 0;
+          hintEl.textContent = `✓ 贏家自動得 ${formatScore(wVal)}（零和平衡）`;
+          hintEl.className = "text-xs font-semibold text-[#2D6A4F]";
+          mobileInfo.textContent = `贏家 ${formatScore(wVal)} · 可儲存`;
+        }
+      } else {
+        statusEl.textContent = `已選 ${activePlayerIds.length} 位參與`;
+        if (totalSum === 0) {
+          hintEl.textContent = "✓ 零和平衡 (0)";
+          hintEl.className = "text-xs font-semibold text-[#2D6A4F]";
+          mobileInfo.textContent = "零和平衡 (0)";
+        } else {
+          hintEl.textContent = `⚠️ 總和差額 ${formatScore(totalSum)}`;
+          hintEl.className = "text-xs font-semibold text-amber-700";
+          mobileInfo.textContent = `總和差額 ${formatScore(totalSum)}`;
+        }
+      }
+    }
+
+    // 渲染計分輸入區
+    function renderScoreEntry() {
+      const modeBtn = document.getElementById("toggleModeBtn");
+      modeBtn.textContent = autoWinnerMode ? "👑 三輸一贏自動算" : "✍️ 自由輸入模式";
+      modeBtn.className = autoWinnerMode
+        ? "text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition"
+        : "text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-[#1F2328] border border-[#E6E3DC] hover:bg-stone-200 transition";
+
+      // 參與選手 Chips
+      const chipsEl = document.getElementById("participantChips");
+      chipsEl.innerHTML = players.map(p => {
+        const active = activePlayerIds.includes(p.id);
+        return `
+          <button type="button" data-toggle-pid="${p.id}"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+              active
+                ? "bg-[#2B2D42] text-white border-[#2B2D42]"
+                : "bg-[#FAF9F6] text-[#656D76] border-[#E6E3DC] hover:bg-stone-100"
+            }">
+            ${active ? "✓ " : ""}${p.name}
+          </button>
+        `;
+      }).join("");
+
+      chipsEl.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pid = btn.dataset.togglePid;
+          if (activePlayerIds.includes(pid)) {
+            if (activePlayerIds.length <= 2) return;
+            activePlayerIds = activePlayerIds.filter(id => id !== pid);
+            if (winnerId === pid) winnerId = activePlayerIds[0];
+          } else {
+            activePlayerIds.push(pid);
+          }
+          renderScoreEntry();
+        });
+      });
+
+      // 輸入卡片
+      const gridEl = document.getElementById("scoreInputsGrid");
+      const activePlayers = players.filter(p => activePlayerIds.includes(p.id));
+
+      gridEl.innerHTML = activePlayers.map(p => {
+        const isWinner = autoWinnerMode && p.id === winnerId;
+        const val = draftScores[p.id] !== undefined ? draftScores[p.id] : "";
+
+        return `
+          <div class="p-3.5 rounded-2xl border transition ${
+            isWinner
+              ? "bg-[#EDF6F2]/60 border-[#2D6A4F]/40"
+              : "bg-[#FAF9F6] border-[#E6E3DC]"
+          }">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-1.5">
+                ${isWinner ? '<span class="text-sm">👑</span>' : ''}
+                <span class="font-bold text-sm">${p.name}</span>
+                ${autoWinnerMode ? `<span class="text-[11px] px-1.5 py-0.5 rounded ${isWinner ? 'bg-[#2D6A4F] text-white' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">${isWinner ? '本局贏家' : '輸家'}</span>` : ''}
+              </div>
+              ${autoWinnerMode && !isWinner ? `
+                <button type="button" data-set-winner="${p.id}"
+                  class="text-xs px-2 py-0.5 rounded-lg bg-white border border-[#E6E3DC] hover:border-[#2D6A4F] hover:text-[#2D6A4F] font-medium">
+                  設為贏家
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="flex items-center gap-2">
+              ${!isWinner ? `
+                <button type="button" data-sign-pid="${p.id}"
+                  class="w-10 h-10 rounded-xl bg-white border border-[#E6E3DC] font-bold text-base hover:bg-stone-100 active:scale-95">
+                  ＋/－
+                </button>
+              ` : `
+                <div class="w-10 h-10 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center font-bold text-xs">
+                  自動
+                </div>
+              `}
+              <input id="score-input-${p.id}" data-score-pid="${p.id}" type="number" inputmode="decimal"
+                ${isWinner ? "readonly" : ""}
+                value="${isWinner ? '' : val}"
+                placeholder="${isWinner ? '自動加總' : (autoWinnerMode ? '輸入輸分 (自動轉負)' : '0')}"
+                class="flex-1 h-10 px-3 rounded-xl border text-right text-lg font-bold tabular-nums focus:outline-none ${
+                  isWinner
+                    ? "bg-white/80 border-[#2D6A4F]/30 text-[#2D6A4F] cursor-not-allowed"
+                    : "bg-white border-[#E6E3DC] focus:border-[#2B2D42]"
+                }" />
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 設為贏家按鈕
+      gridEl.querySelectorAll("[data-set-winner]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          winnerId = btn.dataset.setWinner;
+          delete draftScores[winnerId];
+          renderScoreEntry();
+        });
+      });
+
+      // 正負號切換按鈕
+      gridEl.querySelectorAll("[data-sign-pid]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const pid = btn.dataset.signPid;
+          const current = Number(draftScores[pid]) || 0;
+          if (current !== 0) {
+            draftScores[pid] = -current;
+            const inp = document.getElementById(`score-input-${pid}`);
+            if (inp) inp.value = draftScores[pid];
+            updateLiveCalculations();
+          }
+        });
+      });
+
+      // 分數輸入監聽
+      gridEl.querySelectorAll("[data-score-pid]").forEach(input => {
+        if (input.readOnly) return;
+        input.addEventListener("input", (e) => {
+          const pid = e.target.dataset.scorePid;
+          const raw = e.target.value;
+          if (raw === "" || raw === "-") {
+            draftScores[pid] = raw;
+          } else {
+            let num = Number(raw);
+            // 三輸一贏模式下，輸家輸入正數自動轉負數
+            if (autoWinnerMode && pid !== winnerId && num > 0) {
+              num = -num;
+              e.target.value = num;
+            }
+            draftScores[pid] = num;
+          }
+          updateLiveCalculations();
+        });
+      });
+
+      updateLiveCalculations();
+    }
+
+    // 儲存本局紀錄
+    async function handleSaveRound() {
+      if (autoWinnerMode && activePlayerIds.length !== 4) {
+        alert(`「三輸一贏自動算」模式需要勾選 4 位參與選手（目前勾選了 ${activePlayerIds.length} 位）。
+若人數不同，請先點上方切換為「自由輸入模式」。`);
+        return;
+      }
+
+      const computed = getComputedRoundScores();
+      const hasAnyScore = Object.values(computed).some(v => (Number(v) || 0) !== 0);
+      if (!hasAnyScore) {
+        alert("請至少輸入一位選手的分數再儲存！");
+        return;
+      }
+
+      const totalSum = Object.values(computed).reduce((a, b) => a + (Number(b) || 0), 0);
+      if (!autoWinnerMode && totalSum !== 0) {
+        if (!confirm(`目前本局總和為 ${formatScore(totalSum)}（非零和平衡），確定仍要儲存嗎？`)) {
+          return;
+        }
+      }
+
+      const note = document.getElementById("roundNoteInput").value.trim();
+      const newRound = {
+        id: "r_" + Date.now(),
+        date: selectedDate,
+        time: new Date().toTimeString().slice(0, 5),
+        scores: computed,
+        note
+      };
+
+      rounds.unshift(newRound);
+      draftScores = {};
+      document.getElementById("roundNoteInput").value = "";
+      renderScoreEntry();
+      await saveToCloud();
+    }
+
+    // 渲染歷史分數明細表
+    function renderHistoryTable() {
+      const thead = document.getElementById("historyTableHead");
+      const tbody = document.getElementById("historyTableBody");
+      const emptyMsg = document.getElementById("emptyHistoryMsg");
+
+      const visibleRounds = historyFilter === "daily"
+        ? rounds.filter(r => r.date === selectedDate)
+        : rounds;
+
+      thead.innerHTML = `
+        <th class="py-2.5 pr-3 font-semibold whitespace-nowrap">日期 / 時間</th>
+        ${players.map(p => `<th class="py-2.5 px-2 text-right font-semibold whitespace-nowrap">${p.name}</th>`).join("")}
+        <th class="py-2.5 px-2 font-semibold whitespace-nowrap">備註</th>
+        <th class="py-2.5 pl-2 text-right font-semibold whitespace-nowrap">操作</th>
+      `;
+
+      if (visibleRounds.length === 0) {
+        tbody.innerHTML = "";
+        emptyMsg.classList.remove("hidden");
+        return;
+      }
+      emptyMsg.classList.add("hidden");
+
+      tbody.innerHTML = visibleRounds.map(r => `
+        <tr class="hover:bg-[#FAF9F6] transition">
+          <td class="py-2.5 pr-3 whitespace-nowrap text-xs text-[#656D76] tabular-nums">
+            <div class="font-medium text-[#1F2328]">${r.date}</div>
+            <div>${r.time || ""}</div>
+          </td>
+          ${players.map(p => {
+            const val = r.scores && r.scores[p.id] !== undefined ? Number(r.scores[p.id]) : null;
+            return `
+              <td class="py-2.5 px-2 text-right font-bold tabular-nums whitespace-nowrap ${val !== null ? scoreColorClass(val) : 'text-stone-300'}">
+                ${val !== null ? formatScore(val) : "—"}
+              </td>
+            `;
+          }).join("")}
+          <td class="py-2.5 px-2 text-xs text-[#656D76] max-w-[120px] truncate">${r.note || ""}</td>
+          <td class="py-2.5 pl-2 text-right whitespace-nowrap space-x-1">
+            <button type="button" data-edit-rid="${r.id}" class="text-xs px-2 py-1 rounded border border-[#E6E3DC] hover:bg-white">編輯</button>
+            <button type="button" data-del-rid="${r.id}" class="text-xs px-2 py-1 rounded text-[#B83A3A] hover:bg-rose-50">刪除</button>
+          </td>
+        </tr>
+      `).join("");
+
+      // 刪除單筆紀錄
+      tbody.querySelectorAll("[data-del-rid]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const rid = btn.dataset.delRid;
+          if (!confirm("確定要刪除這筆牌局紀錄嗎？")) return;
+          rounds = rounds.filter(r => r.id !== rid);
+          await saveToCloud();
+        });
+      });
+
+      // 編輯單筆紀錄
+      tbody.querySelectorAll("[data-edit-rid]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const rid = btn.dataset.editRid;
+          const target = rounds.find(r => r.id === rid);
+          if (!target) return;
+
+          const updatedScores = { ...(target.scores || {}) };
+          for (const p of players) {
+            if (updatedScores[p.id] !== undefined) {
+              const ans = prompt(`修改「${p.name}」在此局的分數（目前：${updatedScores[p.id]}）：`, updatedScores[p.id]);
+              if (ans === null) return;
+              const num = Number(ans);
+              if (!Number.isNaN(num)) updatedScores[p.id] = num;
+            }
+          }
+          const newNote = prompt("修改備註（留空則無）：", target.note || "");
+          if (newNote !== null) target.note = newNote.trim();
+          target.scores = updatedScores;
+          await saveToCloud();
+        });
+      });
+    }
+
+    function renderAll() {
+      renderPlayerManager();
+      renderSummaries();
+      renderScoreEntry();
+      renderHistoryTable();
+    }
+
+    // 事件綁定
+    document.getElementById("switchRoomBtn").addEventListener("click", () => {
+      connectRoom(roomInput.value);
+    });
+
+    document.getElementById("copyLinkBtn").addEventListener("click", async () => {
+      const shareUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(currentRoom)}`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        alert(`已複製房間連結！傳給牌友點開即可同步：
+${shareUrl}`);
+      } catch {
+        prompt("請複製以下房間連結傳給牌友：", shareUrl);
+      }
+    });
+
+    selectedDateInput.addEventListener("change", (e) => {
+      selectedDate = e.target.value || getTodayStr();
+      renderSummaries();
+      renderHistoryTable();
+    });
+
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      selectedDate = getTodayStr();
+      selectedDateInput.value = selectedDate;
+      renderSummaries();
+      renderHistoryTable();
+    });
+
+    document.getElementById("managePlayersBtn").addEventListener("click", () => {
+      document.getElementById("playerManagerPanel").classList.toggle("hidden");
+    });
+    document.getElementById("closePlayerPanelBtn").addEventListener("click", () => {
+      document.getElementById("playerManagerPanel").classList.add("hidden");
+    });
+
+    document.getElementById("addPlayerBtn").addEventListener("click", async () => {
+      const inp = document.getElementById("newPlayerName");
+      const name = inp.value.trim();
+      if (!name) return;
+      const newId = "p_" + Date.now();
+      players.push({ id: newId, name });
+      if (activePlayerIds.length < 4) activePlayerIds.push(newId);
+      inp.value = "";
+      await saveToCloud();
+    });
+
+    document.getElementById("toggleModeBtn").addEventListener("click", () => {
+      autoWinnerMode = !autoWinnerMode;
+      draftScores = {};
+      renderScoreEntry();
+    });
+
+    document.getElementById("submitRoundTopBtn").addEventListener("click", handleSaveRound);
+    document.getElementById("submitRoundBottomBtn").addEventListener("click", handleSaveRound);
+    document.getElementById("submitRoundMobileBtn").addEventListener("click", handleSaveRound);
+
+    document.getElementById("filterDailyBtn").addEventListener("click", (e) => {
+      historyFilter = "daily";
+      e.target.className = "px-3 py-1 rounded-lg bg-white shadow-sm font-bold text-[#1F2328]";
+      document.getElementById("filterAllBtn").className = "px-3 py-1 rounded-lg text-[#656D76] hover:text-[#1F2328]";
+      renderHistoryTable();
+    });
+
+    document.getElementById("filterAllBtn").addEventListener("click", (e) => {
+      historyFilter = "all";
+      e.target.className = "px-3 py-1 rounded-lg bg-white shadow-sm font-bold text-[#1F2328]";
+      document.getElementById("filterDailyBtn").className = "px-3 py-1 rounded-lg text-[#656D76] hover:text-[#1F2328]";
+      renderHistoryTable();
+    });
+
+    // 匯出 CSV
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const headers = ["日期", "時間", ...players.map(p => p.name), "備註"];
+      const rows = rounds.map(r => [
+        r.date,
+        r.time || "",
+        ...players.map(p => (r.scores && r.scores[p.id] !== undefined ? r.scores[p.id] : "")),
+        `"${(r.note || "").replace(/"/g, '""')}"`
+      ]);
+      const csvContent = "﻿" + [headers.join(","), ...rows.map(r => r.join(","))].join("
+");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `牌局戰績_${currentRoom}_${selectedDate}.csv`;
+      a.click();
+    });
+
+    // 匯出 JSON 備份
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      const payload = JSON.stringify({ room: currentRoom, players, rounds }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `牌局備份_${currentRoom}_${selectedDate}.json`;
+      a.click();
+    });
+
+    // 匯入 JSON 還原
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.players) && Array.isArray(parsed.rounds)) {
+            if (!confirm(`確定要將備份檔還原至目前房間「${currentRoom}」並覆蓋雲端紀錄嗎？`)) return;
+            players = parsed.players;
+            rounds = parsed.rounds;
+            await saveToCloud();
+            alert("還原並同步至雲端成功！");
+          } else {
+            alert("檔案格式不正確。");
+          }
+        } catch {
+          alert("讀取 JSON 檔案失敗。");
+        }
+        e.target.value = "";
+      };
+      reader.readAsText(file);
+    });
+
+    // 啟動連線
+    connectRoom(currentRoom);
+  </script>
+</body>
+</html>
