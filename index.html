@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg-paper: #FAF9F6;
@@ -45,9 +45,50 @@
     input[type="number"] {
       -moz-appearance: textfield;
     }
+    @keyframes popCelebrate {
+      0% { transform: scale(0.75) translateY(12px); opacity: 0; }
+      65% { transform: scale(1.04) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes floatConfetti {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(220px) rotate(540deg); opacity: 0; }
+    }
+    .animate-pop-celebrate {
+      animation: popCelebrate 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 12px;
+      border-radius: 2px;
+      animation: floatConfetti 1.6s ease-out forwards;
+    }
   </style>
 </head>
 <body class="pb-24 md:pb-12">
+
+  <!-- 勝利慶祝彈窗覆蓋層 -->
+  <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-xs px-4">
+    <div id="confettiContainer" class="pointer-events-none fixed inset-0 overflow-hidden"></div>
+    <div class="animate-pop-celebrate relative w-full max-w-sm rounded-3xl bg-white border-2 border-amber-300 p-6 text-center shadow-2xl space-y-3">
+      <div class="mx-auto w-14 h-14 rounded-2xl bg-amber-100 text-3xl flex items-center justify-center shadow-inner">
+        🏆
+      </div>
+      <div class="space-y-1">
+        <p class="text-xs font-bold tracking-widest text-amber-700 uppercase">ROUND COMPLETE</p>
+        <h3 id="victoryTitle" class="text-xl font-black text-[#1F2328]">恭喜獲得本次勝利！</h3>
+      </div>
+      <div class="rounded-2xl bg-amber-50/90 border border-amber-200/80 px-4 py-3">
+        <div id="victoryWinnerName" class="text-base font-bold text-amber-950">東家</div>
+        <div id="victoryScoreText" class="text-2xl font-black text-[#2D6A4F] tabular-nums mt-0.5">+0</div>
+      </div>
+      <button id="closeVictoryBtn" type="button"
+        class="w-full py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition">
+        繼續下一局
+      </button>
+    </div>
+  </div>
 
   <!-- 頂部導覽與雲端狀態列 -->
   <header class="sticky top-0 z-30 bg-[#FAF9F6]/95 backdrop-blur border-b border-[#E6E3DC]">
@@ -119,8 +160,8 @@
       </div>
     </section>
 
-    <!-- 選手設定抽屜 -->
-    <section id="playerManagerPanel" class="bg-white p-4 rounded-2xl border border-[#E6E3DC] space-y-3">
+    <!-- 選手設定抽屜（預設收合，點按鈕展開） -->
+    <section id="playerManagerPanel" class="hidden bg-white p-4 rounded-2xl border border-[#E6E3DC] space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <h2 class="text-sm font-bold">選手名單管理（本機秒存 ＋ 雲端同步）</h2>
@@ -139,6 +180,47 @@
         </button>
       </div>
       <div id="playerListEdit" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
+    </section>
+
+    <!-- 登錄新局分數卡片（2x2 網格設計 + 贏家專屬暖金底色） -->
+    <section class="bg-white p-3.5 sm:p-5 rounded-2xl border border-[#E6E3DC] shadow-sm space-y-3.5 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6E3DC]">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h2 class="text-base font-bold">登錄新局分數</h2>
+          <button id="toggleModeBtn" type="button"
+            class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition active:scale-95">
+            👑 三輸一贏自動算
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="validationHint" class="text-xs text-[#656D76]"></span>
+          <button id="submitRoundTopBtn" type="button"
+            class="px-3.5 py-1.5 rounded-xl bg-[#1F2328] text-white text-xs sm:text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
+            ✓ 儲存本局紀錄
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-[#656D76]">
+          <span>點選切換本局參與選手：</span>
+          <span id="participantStatus" class="font-medium text-[#1F2328]"></span>
+        </div>
+        <div id="participantChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- 2x2 分數輸入卡片網格（手機與桌機皆為 2 欄並排） -->
+      <div id="scoreInputsGrid" class="grid grid-cols-2 gap-2.5 sm:gap-3"></div>
+
+      <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <input id="roundNoteInput" type="text" maxlength="40" placeholder="選填備註（例如：自摸、底台、第幾雀...）"
+          class="w-full min-w-0 flex-1 border border-[#E6E3DC] rounded-xl px-3 py-2 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
+        <button id="submitRoundBottomBtn" type="button"
+          class="shrink-0 px-6 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
+          ✓ 儲存本局紀錄
+        </button>
+      </div>
     </section>
 
     <!-- 雙軌戰績儀表板：當日加總 vs 歷史累計 -->
@@ -167,47 +249,6 @@
           </span>
         </div>
         <div id="historySummaryList" class="space-y-2"></div>
-      </div>
-    </section>
-
-    <!-- 登錄新局分數卡片 -->
-    <section class="bg-white p-4 sm:p-5 rounded-2xl border border-[#E6E3DC] shadow-sm space-y-4 overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6E3DC]">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h2 class="text-base font-bold">登錄新局分數</h2>
-          <button id="toggleModeBtn" type="button"
-            class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100 transition active:scale-95">
-            👑 三輸一贏自動算
-          </button>
-        </div>
-
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="validationHint" class="text-xs text-[#656D76]"></span>
-          <button id="submitRoundTopBtn" type="button"
-            class="px-4 py-2 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
-            ✓ 儲存本局紀錄
-          </button>
-        </div>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-xs text-[#656D76]">
-          <span>點選切換本局參與選手：</span>
-          <span id="participantStatus" class="font-medium text-[#1F2328]"></span>
-        </div>
-        <div id="participantChips" class="flex flex-wrap gap-2"></div>
-      </div>
-
-      <!-- 分數輸入卡片網格 -->
-      <div id="scoreInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-
-      <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <input id="roundNoteInput" type="text" maxlength="40" placeholder="選填備註（例如：自摸、底台、第幾雀...）"
-          class="w-full min-w-0 flex-1 border border-[#E6E3DC] rounded-xl px-3.5 py-2.5 text-sm bg-[#FAF9F6] focus:outline-none focus:border-[#2B2D42]" />
-        <button id="submitRoundBottomBtn" type="button"
-          class="shrink-0 px-6 py-2.5 rounded-xl bg-[#1F2328] text-white text-sm font-bold hover:bg-black active:scale-95 transition shadow-sm">
-          ✓ 儲存本局紀錄
-        </button>
       </div>
     </section>
 
@@ -302,6 +343,7 @@
     let winnerId = activePlayerIds[0] || "p1";
     let draftScores = {};
     let historyFilter = "daily";
+    let victoryTimer = null;
 
     window.cloudSyncPush = null;
     window.cloudSwitchRoom = null;
@@ -328,6 +370,47 @@
       };
       syncStatus.innerHTML = `<span class="w-2 h-2 shrink-0 rounded-full ${colors[state] || 'bg-emerald-500'}"></span><span class="truncate">${text}</span>`;
     };
+
+    // 勝利彈窗與彩帶效果
+    function triggerVictoryCelebration(winnerName, winScore) {
+      const modal = document.getElementById("victoryModal");
+      const titleEl = document.getElementById("victoryTitle");
+      const nameEl = document.getElementById("victoryWinnerName");
+      const scoreEl = document.getElementById("victoryScoreText");
+      const confettiBox = document.getElementById("confettiContainer");
+
+      titleEl.textContent = "恭喜獲得本次勝利！";
+      nameEl.textContent = `👑 ${winnerName}`;
+      scoreEl.textContent = formatScore(winScore);
+
+      // 產生彩帶
+      const palette = ["#F59E0B", "#10B981", "#3B82F6", "#EF4444", "#8B5CF6", "#F97316"];
+      confettiBox.innerHTML = Array.from({ length: 28 }).map((_, i) => {
+        const left = Math.random() * 100;
+        const delay = Math.random() * 0.35;
+        const color = palette[i % palette.length];
+        return `<span class="confetti-piece" style="left:${left}%; top:18%; background:${color}; animation-delay:${delay}s;"></span>`;
+      }).join("");
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      if (victoryTimer) clearTimeout(victoryTimer);
+      victoryTimer = setTimeout(() => {
+        closeVictoryModal();
+      }, 2400);
+    }
+
+    function closeVictoryModal() {
+      const modal = document.getElementById("victoryModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    document.getElementById("closeVictoryBtn").addEventListener("click", closeVictoryModal);
+    document.getElementById("victoryModal").addEventListener("click", (e) => {
+      if (e.target.id === "victoryModal") closeVictoryModal();
+    });
 
     async function persistState() {
       saveLocalData(currentRoom, players, rounds);
@@ -481,7 +564,7 @@
         const winnerInput = document.getElementById(`score-input-${winnerId}`);
         if (winnerInput) {
           const wVal = computed[winnerId] || 0;
-          winnerInput.value = wVal === 0 ? "" : wVal;
+          winnerInput.value = wVal === 0 ? "" : formatScore(wVal);
         }
       }
 
@@ -491,9 +574,9 @@
 
       if (autoWinnerMode) {
         const loserCount = Math.max(0, activePlayerIds.length - 1);
-        statusEl.textContent = `已選 1 位贏家、${loserCount} 位輸家`;
+        statusEl.textContent = `1 贏家 · ${loserCount} 輸家`;
         if (activePlayerIds.length !== 4) {
-          hintEl.textContent = `⚠️ 需勾選 4 位選手（目前 ${activePlayerIds.length} 位）`;
+          hintEl.textContent = `⚠️ 需選 4 位（目前 ${activePlayerIds.length} 位）`;
           hintEl.className = "text-xs font-medium text-amber-700";
           mobileInfo.textContent = `請勾選 4 位選手（目前 ${activePlayerIds.length} 位）`;
         } else if (nonZeroCount === 0) {
@@ -502,9 +585,9 @@
           mobileInfo.textContent = "贏家自動加總 · 等待輸入";
         } else {
           const wVal = computed[winnerId] || 0;
-          hintEl.textContent = `✓ 贏家自動得 ${formatScore(wVal)}（零和平衡）`;
+          hintEl.textContent = `✓ 贏家 ${formatScore(wVal)}`;
           hintEl.className = "text-xs font-semibold text-[#2D6A4F]";
-          mobileInfo.textContent = `贏家 ${formatScore(wVal)} · 可儲存`;
+          mobileInfo.textContent = `贏家自動得 ${formatScore(wVal)} · 可儲存`;
         }
       } else {
         statusEl.textContent = `已選 ${activePlayerIds.length} 位參與`;
@@ -513,13 +596,14 @@
           hintEl.className = "text-xs font-semibold text-[#2D6A4F]";
           mobileInfo.textContent = "零和平衡 (0)";
         } else {
-          hintEl.textContent = `⚠️ 總和差額 ${formatScore(totalSum)}`;
+          hintEl.textContent = `⚠️ 差額 ${formatScore(totalSum)}`;
           hintEl.className = "text-xs font-semibold text-amber-700";
           mobileInfo.textContent = `總和差額 ${formatScore(totalSum)}`;
         }
       }
     }
 
+    // 2x2 網格渲染，並用明顯暖金底色突顯贏家卡片
     function renderScoreEntry() {
       const modeBtn = document.getElementById("toggleModeBtn");
       modeBtn.textContent = autoWinnerMode ? "👑 三輸一贏自動算" : "✍️ 自由輸入模式";
@@ -532,7 +616,7 @@
         const active = activePlayerIds.includes(p.id);
         return `
           <button type="button" data-toggle-pid="${p.id}"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 ${
+            class="px-2.5 py-1 rounded-xl text-xs font-semibold border transition active:scale-95 ${
               active
                 ? "bg-[#2B2D42] text-white border-[#2B2D42]"
                 : "bg-[#FAF9F6] text-[#656D76] border-[#E6E3DC] hover:bg-stone-100"
@@ -564,44 +648,49 @@
         const val = draftScores[p.id] !== undefined ? draftScores[p.id] : "";
 
         return `
-          <div class="p-3.5 rounded-2xl border transition min-w-0 overflow-hidden ${
+          <div class="p-2.5 sm:p-3.5 rounded-2xl border-2 transition min-w-0 overflow-hidden flex flex-col justify-between ${
             isWinner
-              ? "bg-[#EDF6F2]/60 border-[#2D6A4F]/40"
+              ? "bg-gradient-to-br from-amber-100/90 via-amber-50 to-orange-50/80 border-amber-400 shadow-xs"
               : "bg-[#FAF9F6] border-[#E6E3DC]"
           }">
-            <div class="flex items-center justify-between gap-2 mb-2 min-w-0">
-              <div class="flex items-center gap-1.5 min-w-0">
+            <!-- 卡片頂部：選手名稱與贏家切換 -->
+            <div class="flex items-center justify-between gap-1 mb-2 min-w-0">
+              <div class="flex items-center gap-1 min-w-0">
                 ${isWinner ? '<span class="text-sm shrink-0">👑</span>' : ''}
-                <span class="font-bold text-sm truncate">${escapeHtml(p.name)}</span>
-                ${autoWinnerMode ? `<span class="shrink-0 text-[11px] px-1.5 py-0.5 rounded ${isWinner ? 'bg-[#2D6A4F] text-white' : 'bg-white text-[#656D76] border border-[#E6E3DC]'}">${isWinner ? '本局贏家' : '輸家'}</span>` : ''}
+                <span class="font-bold text-sm truncate ${isWinner ? 'text-amber-950' : 'text-[#1F2328]'}">${escapeHtml(p.name)}</span>
               </div>
-              ${autoWinnerMode && !isWinner ? `
-                <button type="button" data-set-winner="${p.id}"
-                  class="shrink-0 text-xs px-2 py-0.5 rounded-lg bg-white border border-[#E6E3DC] hover:border-[#2D6A4F] hover:text-[#2D6A4F] font-medium active:scale-95">
-                  設為贏家
-                </button>
-              ` : ''}
+              ${autoWinnerMode ? (
+                isWinner
+                  ? `<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500 text-white">贏家</span>`
+                  : `<button type="button" data-set-winner="${p.id}"
+                      class="shrink-0 text-[11px] px-1.5 py-0.5 rounded-md bg-white border border-[#E6E3DC] text-[#656D76] hover:border-amber-400 hover:text-amber-800 font-medium active:scale-95">
+                      設贏家
+                    </button>`
+              ) : ''}
             </div>
 
-            <div class="flex items-center gap-2 w-full min-w-0">
+            <!-- 卡片底部：緊湊輸入列（適配 2x2 並排寬度） -->
+            <div class="flex items-center gap-1.5 w-full min-w-0">
               ${!isWinner ? `
                 <button type="button" data-sign-pid="${p.id}"
-                  class="w-10 h-10 shrink-0 rounded-xl bg-white border border-[#E6E3DC] font-bold text-sm hover:bg-stone-100 active:scale-95">
-                  ＋/－
+                  title="切換正負號"
+                  class="w-8 h-9 sm:w-9 sm:h-10 shrink-0 rounded-xl bg-white border border-[#E6E3DC] font-bold text-xs sm:text-sm hover:bg-stone-100 active:scale-95">
+                  ±
                 </button>
               ` : `
-                <div class="w-10 h-10 shrink-0 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center font-bold text-xs">
+                <div class="w-8 h-9 sm:w-9 sm:h-10 shrink-0 rounded-xl bg-amber-500/15 text-amber-900 flex items-center justify-center font-bold text-[11px]">
                   自動
                 </div>
               `}
-              <input id="score-input-${p.id}" data-score-pid="${p.id}" type="number" inputmode="decimal"
-                ${isWinner ? "readonly" : ""}
+              <input id="score-input-${p.id}" data-score-pid="${p.id}"
+                type="${isWinner ? 'text' : 'number'}"
+                ${isWinner ? "readonly" : 'inputmode="decimal"'}
                 value="${isWinner ? '' : val}"
-                placeholder="${isWinner ? '自動加總' : (autoWinnerMode ? '輸入輸分' : '0')}"
-                class="w-full min-w-0 flex-1 h-10 px-3 rounded-xl border text-right text-base sm:text-lg font-bold tabular-nums focus:outline-none ${
+                placeholder="${isWinner ? '+0' : (autoWinnerMode ? '輸分' : '0')}"
+                class="w-full min-w-0 flex-1 h-9 sm:h-10 px-2.5 rounded-xl border text-right text-base sm:text-lg font-black tabular-nums focus:outline-none ${
                   isWinner
-                    ? "bg-white/80 border-[#2D6A4F]/30 text-[#2D6A4F] cursor-not-allowed"
-                    : "bg-white border-[#E6E3DC] focus:border-[#2B2D42]"
+                    ? "bg-white/90 border-amber-300 text-[#2D6A4F] cursor-not-allowed"
+                    : "bg-white border-[#E6E3DC] text-[#1F2328] focus:border-[#2B2D42]"
                 }" />
             </div>
           </div>
@@ -671,6 +760,27 @@
         }
       }
 
+      // 找出本局最高分贏家以顯示勝利祝賀
+      let topWinnerName = "";
+      let topWinnerScore = 0;
+      if (autoWinnerMode && winnerId) {
+        const wPlayer = players.find(p => p.id === winnerId);
+        topWinnerName = wPlayer ? wPlayer.name : "贏家";
+        topWinnerScore = Number(computed[winnerId]) || 0;
+      } else {
+        let bestId = "";
+        let bestVal = -Infinity;
+        Object.entries(computed).forEach(([pid, val]) => {
+          if (Number(val) > bestVal) {
+            bestVal = Number(val);
+            bestId = pid;
+          }
+        });
+        const wPlayer = players.find(p => p.id === bestId);
+        topWinnerName = wPlayer ? wPlayer.name : "贏家";
+        topWinnerScore = bestVal;
+      }
+
       const note = document.getElementById("roundNoteInput").value.trim();
       const newRound = {
         id: "r_" + Date.now(),
@@ -681,8 +791,16 @@
       };
 
       rounds.unshift(newRound);
+
+      // 送出計分後所有輸入欄位與備註徹底歸零清空
       draftScores = {};
       document.getElementById("roundNoteInput").value = "";
+
+      // 跳出恭喜獲得本次勝利效果
+      if (topWinnerScore > 0) {
+        triggerVictoryCelebration(topWinnerName, topWinnerScore);
+      }
+
       await persistState();
     }
 
@@ -781,6 +899,7 @@
       rounds = local.rounds;
       activePlayerIds = players.slice(0, 4).map(p => p.id);
       winnerId = activePlayerIds[0] || "";
+      draftScores = {};
       renderAll();
       if (typeof window.cloudSwitchRoom === "function") {
         window.cloudSwitchRoom(currentRoom);
@@ -901,6 +1020,7 @@
             rounds = parsed.rounds;
             activePlayerIds = players.slice(0, 4).map(p => p.id);
             winnerId = activePlayerIds[0] || "";
+            draftScores = {};
             await persistState();
             alert("還原成功！");
           } else {
